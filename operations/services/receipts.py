@@ -1,3 +1,5 @@
+"""Идемпотентная транзакционная обработка callback-квитанций."""
+
 import hashlib
 import json
 
@@ -8,10 +10,11 @@ from operations import models
 
 
 class ProviderPaymentIdConflict(Exception):
-    pass
+    """У операции уже установлен другой идентификатор платежа провайдера."""
 
 
 def calculate_receipt_fingerprint(data):
+    """Получить стабильный SHA-256 для распознавания точного повтора callback."""
     canonical_payload = {
         "providerPaymentId": str(data["providerPaymentId"]),
         "operationId": data["operationId"],
@@ -32,7 +35,12 @@ def calculate_receipt_fingerprint(data):
 
 @transaction.atomic
 def process_receipt(data):
-    # Поздняя квитанция с противоположным результатом фиксируется как проигнорированная.
+    """Применить квитанцию и переход статуса в одной транзакции.
+
+    Блокировка Operation сериализует конкурентные callback. Точный повтор не
+    создаёт событие, а поздний противоположный результат сохраняется как
+    проигнорированная квитанция и не меняет финальный статус.
+    """
     operation = (
         models.Operation.objects.select_for_update()
         .filter(operation_id=data["operationId"])

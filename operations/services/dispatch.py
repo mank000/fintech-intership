@@ -1,3 +1,5 @@
+"""Надёжная отправка сохранённых платёжных намерений провайдеру."""
+
 import random
 from datetime import timedelta
 
@@ -16,12 +18,11 @@ MAX_RETRY_DELAY = 8
 
 @transaction.atomic
 def claim_next_intent():
-    # Найти свободное намерение и закрепить его за этим worker-ом.
-    # блокирует строку;
-    # устанавливает lease;
-    # увеличивает номер попытки;
-    # завершает транзакцию;
-    # возвращает intent_id.
+    """Атомарно забронировать одну готовую задачу и вернуть её идентификатор.
+
+    Строковая блокировка действует только до commit. Lease продолжает защищать
+    задачу, пока HTTP-запрос выполняется уже без открытой транзакции.
+    """
     now = timezone.now()
     intent = (
         DispatchIntent.objects.select_for_update(skip_locked=True)
@@ -56,7 +57,7 @@ def claim_next_intent():
 
 
 def process_next_intent():
-    # Короткая транзакция №1
+    """Обработать одно доступное намерение или сообщить, что очередь пуста."""
     intent_id = claim_next_intent()
 
     if intent_id is None:
@@ -67,7 +68,7 @@ def process_next_intent():
 
 
 def process_claimed_intent(intent_id):
-    # Выполнить внешний HTTP-запрос.
+    """Вызвать провайдера вне транзакции и зафиксировать результат попытки."""
     intent = DispatchIntent.objects.select_related("operation").get(
         pk=intent_id
     )
@@ -90,6 +91,7 @@ def process_claimed_intent(intent_id):
 
 @transaction.atomic
 def mark_intent_failed(intent_id, error):
+    """Остановить повторы после неповторяемой HTTP-ошибки."""
     intent = DispatchIntent.objects.select_for_update().get(pk=intent_id)
 
     intent.lease_expires_at = None
@@ -106,12 +108,11 @@ def mark_intent_failed(intent_id, error):
 
 @transaction.atomic
 def mark_intent_completed(intent_id, provider_payment_id):
-    # Короткой новой транзакцией сохранить успешный результат.
-    # повторно читает актуальные данные;
-    # сохраняет providerPaymentId;
-    # помечает намерение выполненным;
-    # снимает lease;
-    # не меняет финальный статус операции.
+    """Сохранить ответ провайдера, не изменяя финальный статус операции.
+
+    Callback мог завершить операцию раньше HTTP-ответа, поэтому здесь
+    обновляются только providerPaymentId и техническое состояние intent.
+    """
     intent = DispatchIntent.objects.select_for_update().get(pk=intent_id)
 
     operation = Operation.objects.select_for_update().get(
@@ -142,6 +143,7 @@ def mark_intent_completed(intent_id, provider_payment_id):
 
 @transaction.atomic
 def schedule_retry(intent_id, error):
+    """Запланировать ограниченный retry с exponential backoff и jitter."""
     intent = DispatchIntent.objects.select_for_update().get(pk=intent_id)
     now = timezone.now()
 

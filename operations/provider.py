@@ -1,3 +1,5 @@
+"""HTTP-клиент внешнего платёжного провайдера."""
+
 import httpx
 from django.conf import settings
 
@@ -5,6 +7,7 @@ from operations import models
 
 
 def create_provider_payment(operation: models.Operation):
+    """Создать или повторно получить платёж с неизменным idempotency key."""
     response = httpx.post(
         f"{settings.PROVIDER_URL}/payments",
         headers={

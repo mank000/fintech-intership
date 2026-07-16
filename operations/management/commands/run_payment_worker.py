@@ -6,16 +6,13 @@ from operations.services.dispatch import process_next_intent
 
 
 class Command(BaseCommand):
+    """Долгоживущий worker, опрашивающий очередь намерений в PostgreSQL."""
+
     help = "Process pending payments dispatch intents"
 
     def handle(self, *args, **options):
         self.stdout.write("Payment worker started")
         while True:
-            # Обработка состоит из трёх этапов:
-            # 1. Захват задачи в БД.
-            # 2. HTTP-запрос без транзакции.
-            # 3. Сохранение результата в БД.
-
             processed = process_next_intent()
 
             if not processed:

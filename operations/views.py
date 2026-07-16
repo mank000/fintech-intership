@@ -12,6 +12,8 @@ from operations.services.receipts import (
 
 
 class HealthView(APIView):
+    """Проверка готовности API и соединения с постоянным хранилищем."""
+
     authentication_classes = []
     permission_classes = []
 
@@ -32,6 +34,7 @@ class HealthView(APIView):
 
 
 class OperationCreateView(APIView):
+    """Создание операции вместе с первым событием аудита."""
 
     def post(self, request):
         serializer = serializers.CreateOperationSerializer(data=request.data)
@@ -63,6 +66,8 @@ class OperationCreateView(APIView):
 
 
 class OperationDetailView(APIView):
+    """Получение текущего состояния операции."""
+
     def get(self, request, operation_id):
         operation = get_object_or_404(
             models.Operation,
@@ -75,6 +80,8 @@ class OperationDetailView(APIView):
 
 
 class OperationEventsView(APIView):
+    """Получение упорядоченной истории переходов операции."""
+
     def get(self, request, operation_id):
         operation = get_object_or_404(
             models.Operation,
@@ -92,6 +99,8 @@ class OperationEventsView(APIView):
 
 
 class OperationSubmitView(APIView):
+    """Атомарная фиксация единственного намерения отправки."""
+
     def post(self, request, operation_id):
         response_status = status.HTTP_200_OK
         with transaction.atomic():
@@ -128,6 +137,8 @@ class OperationSubmitView(APIView):
 
 
 class ReceiptView(APIView):
+    """Приём callback-квитанции от провайдера."""
+
     def post(self, request):
         serializer = serializers.ReceiptSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

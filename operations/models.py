@@ -15,7 +15,7 @@ class OperationStatus(models.TextChoices):
 
 
 class Currency(models.TextChoices):
-    """Класс для хранения валюты. Для возможного будущего расшриения."""
+    """Поддерживаемые валюты."""
 
     RUB = "RUB", "Российский рубль"
 
@@ -123,6 +123,8 @@ class OperationEvent(models.Model):
 
 
 class DispatchIntent(models.Model):
+    """Надёжно сохранённое намерение отправить одну операцию провайдеру."""
+
     operation = models.OneToOneField(
         "operations.Operation",
         on_delete=models.CASCADE,
@@ -166,6 +168,8 @@ class DispatchIntent(models.Model):
 
 
 class ProviderReceipt(models.Model):
+    """Полученная квитанция провайдера, включая проигнорированные повторы."""
+
     operation = models.ForeignKey(
         Operation,
         on_delete=models.CASCADE,
