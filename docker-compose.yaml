@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:17-alpine
+    env_file:
+      - .env
+    ports:
+      - "${POSTGRES_HOST_PORT}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  candidate-service:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - candidate-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  payment-worker:
+    build: .
+    command: [".venv/bin/python", "manage.py", "run_payment_worker"]
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      provider-simulator:
+        condition: service_started
+
+  provider-simulator:
+    image: ghcr.io/fintech-dev-lab/internship-provider-simulator:v0.2.0
+    env_file:
+      - .env
+    ports:
+      - "8081:8081"
+    depends_on:
+      candidate-service:
+        condition: service_healthy
+
+volumes:
+  candidate-data:
+  postgres-data:
