@@ -1,5 +1,23 @@
 # Payment Service
 
+## Engineering overview (English)
+
+Technical assignment for integrating with a payment provider simulator. A durable dispatch intent separates API submission from provider I/O; provider receipts determine the final state. The implementation uses row locks, a lease and repeated idempotency keys for retries. No real payments or production reliability claims.
+
+**Review:** [dispatch logic](operations/services/dispatch.py), [receipt processing](operations/services/receipts.py), [provider client](operations/provider.py). The simulator is an external Compose image; the repository documents manual end-to-end checks rather than an automated test suite.
+
+```mermaid
+flowchart LR
+    Client --> API[DRF API]
+    API --> DB[(PostgreSQL / dispatch intent)]
+    DB --> Worker[Worker]
+    Worker --> Provider[Provider simulator]
+    Provider --> Receipt[Receipt endpoint]
+    Receipt --> DB
+```
+
+---
+
 Устойчивый платёжный сервис на Django, который отправляет операции внешнему
 провайдеру и определяет финальный результат только по callback-квитанции.
 
